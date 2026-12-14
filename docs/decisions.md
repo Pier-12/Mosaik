@@ -1,0 +1,31 @@
+# Décisions techniques
+
+## Monorepo npm workspaces
+
+Types, noms d'événements et fonctions d'effets partagés entre client et serveur
+dans `packages/shared`. npm workspaces est intégré à npm : aucun outil en plus.
+
+## Le serveur Node possède les données et le temps réel
+
+Next.js ne sert que le front. Une seule source de vérité, un seul client Prisma.
+
+## Variables d'environnement validées au démarrage (zod)
+
+Le serveur refuse de démarrer avec une configuration invalide plutôt que de
+planter plus tard avec une erreur obscure.
+
+## Prisma 7 (version épinglée), pas Prisma 8
+
+Prisma 8 est en release candidate, ne gère pas encore MySQL et n'a plus les
+commandes `generate` et `migrate dev`. Le tag npm `latest` pointe pourtant
+dessus : les paquets Prisma sont donc installés avec `@7`. Prisma 7 reste
+supporté 18 mois après la sortie finale de la version 8.
+L'adapter MariaDB sert aussi pour MySQL.
+
+## Alerte npm audit sur `effect` (via l'outil Prisma) acceptée
+
+La vulnérabilité (ReDoS) est dans une dépendance de la CLI Prisma, utilisée
+uniquement en développement sur des fichiers locaux. Elle n'est pas dans le
+serveur déployé. Le correctif proposé (`--force`) rétrograderait Prisma en
+version 6 et casserait la configuration. À revérifier à chaque mise à jour
+de Prisma 7.

@@ -1,0 +1,62 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+enum EventStatus {
+  LIVE
+  ENDED
+}
+
+enum CueType {
+  SOLID
+  WAVE
+  SCROLL_TEXT
+  PIXEL_IMAGE
+  BLACKOUT
+}
+
+model Event {
+  id             String      @id @default(cuid())
+  slug           String      @unique @db.VarChar(12)
+  name           String      @db.VarChar(80)
+  rows           Int
+  cols           Int
+  adminTokenHash String      @db.Char(64)
+  status         EventStatus @default(LIVE)
+  createdAt      DateTime    @default(now())
+  expiresAt      DateTime
+  seats          Seat[]
+  cues           Cue[]
+
+  @@index([expiresAt])
+}
+
+model Seat {
+  id        String   @id @default(cuid())
+  eventId   String
+  row       Int
+  col       Int
+  clientId  String   @db.Char(36)
+  claimedAt DateTime @default(now())
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, row, col])
+  @@unique([eventId, clientId])
+}
+
+model Cue {
+  id        String   @id @default(cuid())
+  eventId   String
+  type      CueType
+  params    Json
+  startAt   DateTime @db.DateTime(3)
+  createdAt DateTime @default(now())
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([eventId, startAt])
+}
