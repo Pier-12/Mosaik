@@ -4,7 +4,16 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { SLUG_LENGTH, isValidSlug, normalizeSlug } from "@mosaik/shared";
 
-export function JoinByCode() {
+interface JoinByCodeProps {
+  /** Page de destination : `${basePath}/CODE`. */
+  basePath?: string;
+  buttonLabel?: string;
+}
+
+export function JoinByCode({
+  basePath = "/j",
+  buttonLabel = "Rejoindre",
+}: JoinByCodeProps) {
   const router = useRouter();
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -16,7 +25,7 @@ export function JoinByCode() {
       setError(`Code invalide : ${SLUG_LENGTH} caractères, sans 0, 1, I ni O.`);
       return;
     }
-    router.push(`/j/${slug}`);
+    router.push(`${basePath}/${slug}`);
   }
 
   return (
@@ -40,7 +49,7 @@ export function JoinByCode() {
           type="submit"
           className="rounded-lg bg-slate-800 px-4 py-3 font-medium hover:bg-slate-700"
         >
-          Rejoindre
+          {buttonLabel}
         </button>
       </div>
       {error && <p className="text-sm text-red-400">{error}</p>}

@@ -24,6 +24,15 @@ export default function HomePage() {
         </p>
         <JoinByCode />
       </section>
+
+      <footer className="text-center">
+        <Link
+          href="/sync"
+          className="text-sm text-slate-500 hover:text-slate-300"
+        >
+          Outil de test : synchronisation d’horloge
+        </Link>
+      </footer>
     </main>
   );
 }

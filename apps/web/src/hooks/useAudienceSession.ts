@@ -1,8 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { PublicEvent, SeatErrorCode, SeatPosition } from "@mosaik/shared";
+import type {
+  ClockEstimate,
+  PublicEvent,
+  SeatErrorCode,
+  SeatPosition,
+} from "@mosaik/shared";
 import { getClientId } from "@/lib/client-id";
+import { startClockSync, type ClockSyncHandle } from "@/lib/clock-sync";
+import { ServerClock } from "@/lib/server-clock";
 import { createAudienceSocket, type AudienceSocket } from "@/lib/socket";
 
 export type ConnectionStatus = "connecting" | "connected" | "reconnecting";
@@ -24,16 +31,33 @@ export function useAudienceSession(slug: string) {
   const [event, setEvent] = useState<PublicEvent | null>(null);
   const [mySeat, setMySeat] = useState<SeatPosition | null>(null);
   const [takenSeats, setTakenSeats] = useState<SeatPosition[]>([]);
+  const [clock] = useState(() => new ServerClock());
+  const [clockEstimate, setClockEstimate] = useState<ClockEstimate | null>(
+    null,
+  );
   const socketRef = useRef<AudienceSocket | null>(null);
+  const syncRef = useRef<ClockSyncHandle | null>(null);
 
   useEffect(() => {
     const socket = createAudienceSocket(slug, getClientId(slug));
     socketRef.current = socket;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
 
-    socket.on("connect", () => setStatus("connected"));
+    function stopSync() {
+      syncRef.current?.stop();
+      syncRef.current = null;
+    }
+
+    socket.on("connect", () => {
+      setStatus("connected");
+      // À chaque (re)connexion, on repart sur de nouvelles mesures d'horloge.
+      clock.beginNewEpoch();
+      stopSync();
+      syncRef.current = startClockSync(socket, clock, setClockEstimate);
+    });
 
     socket.on("disconnect", (reason) => {
+      stopSync();
       setStatus("reconnecting");
       // Coupure décidée par le serveur : Socket.IO ne réessaie pas seul.
       if (reason === "io server disconnect") socket.connect();
@@ -60,11 +84,12 @@ export function useAudienceSession(slug: string) {
 
     return () => {
       clearTimeout(retryTimer);
+      stopSync();
       socket.removeAllListeners();
       socket.disconnect();
       socketRef.current = null;
     };
-  }, [slug]);
+  }, [slug, clock]);
 
   const claimSeat = useCallback(
     (position: SeatPosition) =>
@@ -106,6 +131,12 @@ export function useAudienceSession(slug: string) {
     [],
   );
 
+  /** Efface les mesures et en refait une salve complète (page de test). */
+  const resync = useCallback(() => {
+    clock.beginNewEpoch();
+    void syncRef.current?.burst(12, 120);
+  }, [clock]);
+
   return {
     status,
     fatalError,
@@ -114,5 +145,8 @@ export function useAudienceSession(slug: string) {
     takenSeats,
     claimSeat,
     releaseSeat,
+    clock,
+    clockEstimate,
+    resync,
   };
 }

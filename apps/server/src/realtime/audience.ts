@@ -6,6 +6,7 @@ import {
   seatPositionSchema,
 } from "@mosaik/shared";
 import { env } from "../env";
+import { serverNow } from "../lib/server-clock";
 import {
   findActiveEventBySlug,
   findOpenEventById,
@@ -22,6 +23,7 @@ import type { AudienceNamespace, AudienceServerSocket } from "./types";
 
 const SEATS_BROADCAST_DELAY_MS = 250;
 const CLAIM_LIMIT = { max: 20, windowMs: 10_000 };
+const PING_LIMIT = { max: 40, windowMs: 10_000 };
 
 const roomOf = (eventId: string) => `event:${eventId}`;
 const presenceKey = (eventId: string, clientId: string) =>
@@ -43,6 +45,9 @@ function createWindowLimiter(max: number, windowMs: number) {
 }
 
 export function setupAudience(io: Server): void {
+  // io.of() renvoie un Namespace sans types précis. La conversion est sûre ici :
+  // les événements de ce namespace sont entièrement décrits dans @mosaik/shared
+  // et les gestionnaires ci-dessous sont, eux, vérifiés par TypeScript.
   const audience = io.of(AUDIENCE_NAMESPACE) as unknown as AudienceNamespace;
   const presence = new PresenceTracker(env.SEAT_GRACE_SECONDS * 1000);
   const pendingBroadcasts = new Map<string, ReturnType<typeof setTimeout>>();
@@ -83,7 +88,7 @@ export function setupAudience(io: Server): void {
       event: toPublicEvent(event),
       mySeat,
       takenSeats,
-      serverTime: Date.now(),
+      serverTime: serverNow(),
     });
   }
 
@@ -121,11 +126,19 @@ export function setupAudience(io: Server): void {
       CLAIM_LIMIT.max,
       CLAIM_LIMIT.windowMs,
     );
+    const allowPing = createWindowLimiter(PING_LIMIT.max, PING_LIMIT.windowMs);
 
     // Les écouteurs sont posés tout de suite (de façon synchrone) : un message
     // reçu pendant les lectures en base ne doit pas être perdu.
     presence.connect(key);
     void socket.join(roomOf(eventId));
+
+    // Horloge : réponse synchrone, la plus rapide possible (aucun accès à la base).
+    socket.on("clock:ping", (ack) => {
+      if (typeof ack !== "function") return;
+      if (!allowPing()) return; // abus : pas de réponse, le client verra un délai dépassé
+      ack({ serverTime: serverNow() });
+    });
 
     socket.on("seat:claim", async (raw, ack) => {
       if (typeof ack !== "function") return;

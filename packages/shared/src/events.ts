@@ -24,6 +24,11 @@ export interface ReleaseAck {
   ok: boolean;
 }
 
+/** Réponse au ping d'horloge : l'heure du serveur (ms, horloge du serveur). */
+export interface ClockPingAck {
+  serverTime: number;
+}
+
 /** État complet envoyé à la connexion et à chaque reconnexion. */
 export interface AudienceSessionState {
   event: PublicEvent;
@@ -38,6 +43,7 @@ export interface AudienceServerToClientEvents {
 }
 
 export interface AudienceClientToServerEvents {
+  "clock:ping": (ack: (result: ClockPingAck) => void) => void;
   "seat:claim": (
     position: SeatPosition,
     ack: (result: SeatAck) => void,

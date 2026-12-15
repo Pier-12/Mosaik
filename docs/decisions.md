@@ -41,3 +41,21 @@ Compromis assumé : pas de compte organisateur en V1.
 
 Le lien rejoint toujours une adresse que le navigateur de l'organisateur peut
 atteindre. Avertissement affiché si cette adresse est « localhost ».
+
+## Synchronisation d'horloge : algorithme et borne d'erreur
+
+Ping/pong sur le WebSocket, décalage = heure serveur - milieu de l'aller-retour.
+Estimation : médiane des 5 échantillons au plus faible RTT parmi les 32 derniers.
+L'erreur est bornée par RTT/2 (affichée comme « marge d'erreur »), vérifiée par
+un test sur réseau asymétrique simulé. La précision réelle se mesure par vidéo.
+
+## Horloges monotones
+
+Le client mesure avec performance.now() ; le serveur utilise
+performance.timeOrigin + performance.now(). Aucune dépendance à l'heure réelle ni
+aux corrections d'heure du système. Le serveur est la seule référence de temps.
+
+## Resynchronisation
+
+Salve de 12 mesures à chaque (re)connexion, puis 3 mesures toutes les 10 s, et une
+salve au retour de visibilité de la page (minuteurs suspendus en arrière-plan).
