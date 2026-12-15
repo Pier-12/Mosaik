@@ -59,3 +59,25 @@ aux corrections d'heure du système. Le serveur est la seule référence de temp
 
 Salve de 12 mesures à chaque (re)connexion, puis 3 mesures toutes les 10 s, et une
 salve au retour de visibilité de la page (minuteurs suspendus en arrière-plan).
+
+## Consignes horodatées par le serveur
+
+La régie envoie un type d'effet et ses paramètres ; le serveur fixe le départ
+(maintenant + délai, 2 s par défaut), persiste la consigne et la diffuse.
+Les téléphones calculent leur couleur localement avec l'horloge synchronisée.
+
+## Effets = fonctions pures du temps
+
+renderCue(consigne, {rang, siège, grille, t}) renvoie une couleur, identique pour
+tous. Un retardataire ou une reconnexion retrouve l'état sans rattrapage.
+session:state transmet la consigne en cours et celles à venir.
+
+## Sécurité photosensible imposée par le serveur
+
+Au plus 3 transitions de luminance par seconde (plus strict que « 3 flashs »).
+Espacement minimal de 334 ms entre deux consignes. Un test automatique mesure
+la luminance simulée : 334 ms passe, 333 ms échoue.
+
+## Consignes relues en base revalidées
+
+Chaque ligne est revalidée avec zod à la lecture. Une ligne illisible est ignorée.

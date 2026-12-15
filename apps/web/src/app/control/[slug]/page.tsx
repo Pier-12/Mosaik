@@ -6,6 +6,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { useEffect, useState, type ReactNode } from "react";
 import { normalizeSlug, type PublicEvent } from "@mosaik/shared";
 import { CopyButton } from "@/components/CopyButton";
+import { CuePanel } from "@/components/CuePanel";
 import { ApiError, checkAdminAccess, fetchEvent } from "@/lib/api";
 import {
   clearAdminToken,
@@ -161,6 +162,8 @@ export default function ControlPage() {
         </p>
       </header>
 
+      <CuePanel slug={event.slug} token={token} />
+
       <section className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900 p-5">
         <h2 className="font-semibold">Faites scanner ce QR code</h2>
 
@@ -210,7 +213,7 @@ export default function ControlPage() {
       </section>
 
       <p className="text-sm text-slate-500">
-        L’aperçu en direct et les effets arrivent aux étapes suivantes.
+        L’aperçu en direct et les autres effets arrivent aux étapes suivantes.
       </p>
     </Shell>
   );

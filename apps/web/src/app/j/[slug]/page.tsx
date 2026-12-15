@@ -8,6 +8,7 @@ import {
   type PublicEvent,
   type SeatPosition,
 } from "@mosaik/shared";
+import { PixelScreen } from "@/components/PixelScreen";
 import { SeatPicker } from "@/components/SeatPicker";
 import {
   useAudienceSession,
@@ -51,6 +52,7 @@ function SeatStage({ slug }: { slug: string }) {
   const [changing, setChanging] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [showMode, setShowMode] = useState(false);
 
   if (session.fatalError) {
     return (
@@ -83,6 +85,19 @@ function SeatStage({ slug }: { slug: string }) {
   const { event, mySeat, status } = session;
   const online = status === "connected";
   const showPicker = !mySeat || changing;
+
+  if (showMode && mySeat) {
+    return (
+      <PixelScreen
+        clock={session.clock}
+        cues={session.cues}
+        seat={mySeat}
+        rows={event.rows}
+        cols={event.cols}
+        onExit={() => setShowMode(false)}
+      />
+    );
+  }
 
   async function confirm() {
     if (!selected) return;
@@ -132,9 +147,16 @@ function SeatStage({ slug }: { slug: string }) {
           <p className="text-4xl font-bold">
             Rang {mySeat.row + 1} · Siège {mySeat.col + 1}
           </p>
+          <button
+            type="button"
+            onClick={() => setShowMode(true)}
+            className="w-full rounded-xl bg-emerald-500 px-5 py-4 text-lg font-semibold text-emerald-950 hover:bg-emerald-400"
+          >
+            Entrer en mode spectacle
+          </button>
           <p className="text-sm text-emerald-200">
-            Gardez cette page ouverte : elle deviendra un pixel de l’écran
-            géant.
+            L’écran devient un pixel de l’écran géant. Gardez cette page
+            ouverte.
           </p>
           <div className="flex justify-center gap-3">
             <button

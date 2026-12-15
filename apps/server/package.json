@@ -10,7 +10,8 @@
     "db:generate": "prisma generate",
     "db:studio": "prisma studio",
     "test": "vitest run",
-    "seat-race": "tsx scripts/seat-race.ts"
+    "seat-race": "tsx scripts/seat-race.ts",
+    "cue-rules": "tsx scripts/cue-rules.ts"
   },
   "dependencies": {
     "@mosaik/shared": "*",

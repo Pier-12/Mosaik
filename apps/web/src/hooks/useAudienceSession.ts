@@ -1,11 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type {
-  ClockEstimate,
-  PublicEvent,
-  SeatErrorCode,
-  SeatPosition,
+import {
+  mergeCue,
+  pruneCues,
+  type ClockEstimate,
+  type Cue,
+  type PublicEvent,
+  type SeatErrorCode,
+  type SeatPosition,
 } from "@mosaik/shared";
 import { getClientId } from "@/lib/client-id";
 import { startClockSync, type ClockSyncHandle } from "@/lib/clock-sync";
@@ -31,6 +34,7 @@ export function useAudienceSession(slug: string) {
   const [event, setEvent] = useState<PublicEvent | null>(null);
   const [mySeat, setMySeat] = useState<SeatPosition | null>(null);
   const [takenSeats, setTakenSeats] = useState<SeatPosition[]>([]);
+  const [cues, setCues] = useState<Cue[]>([]);
   const [clock] = useState(() => new ServerClock());
   const [clockEstimate, setClockEstimate] = useState<ClockEstimate | null>(
     null,
@@ -78,9 +82,16 @@ export function useAudienceSession(slug: string) {
       setEvent(state.event);
       setMySeat(state.mySeat);
       setTakenSeats(state.takenSeats);
+      setCues(state.cues);
     });
 
     socket.on("seats:update", (taken) => setTakenSeats(taken));
+
+    socket.on("cue:play", (cue) => {
+      // Sans horloge synchronisée, on ne purge rien : on ne sait pas encore quelle heure il est.
+      const now = clock.isSynced ? clock.now() : Number.NEGATIVE_INFINITY;
+      setCues((previous) => pruneCues(mergeCue(previous, cue), now));
+    });
 
     return () => {
       clearTimeout(retryTimer);
@@ -143,6 +154,7 @@ export function useAudienceSession(slug: string) {
     event,
     mySeat,
     takenSeats,
+    cues,
     claimSeat,
     releaseSeat,
     clock,
