@@ -4,6 +4,8 @@ import { z } from "zod";
 const schema = z.object({
   PORT: z.coerce.number().int().positive().default(4000),
   CORS_ORIGIN: z.string().default("http://localhost:3000"),
+  PUBLIC_WEB_URL: z.string().url().default("http://localhost:3000"),
+  EVENT_TTL_HOURS: z.coerce.number().int().positive().default(72),
   DATABASE_HOST: z.string().default("127.0.0.1"),
   DATABASE_PORT: z.coerce.number().int().positive().default(3306),
   DATABASE_USER: z.string().min(1),
