@@ -29,3 +29,15 @@ uniquement en développement sur des fichiers locaux. Elle n'est pas dans le
 serveur déployé. Le correctif proposé (`--force`) rétrograderait Prisma en
 version 6 et casserait la configuration. À revérifier à chaque mise à jour
 de Prisma 7.
+
+## Régie protégée par un jeton vérifié côté serveur
+
+Jeton aléatoire de 256 bits, haché (SHA-256) en base, comparé en temps constant.
+Rangé dans le navigateur de l'organisateur (localStorage). Lien de secours avec
+le jeton dans le fragment d'URL, effacé de la barre d'adresse après lecture.
+Compromis assumé : pas de compte organisateur en V1.
+
+## Le QR code encode l'origine courante de la régie
+
+Le lien rejoint toujours une adresse que le navigateur de l'organisateur peut
+atteindre. Avertissement affiché si cette adresse est « localhost ».

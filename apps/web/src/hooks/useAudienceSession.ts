@@ -1,0 +1,118 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { PublicEvent, SeatErrorCode, SeatPosition } from "@mosaik/shared";
+import { getClientId } from "@/lib/client-id";
+import { createAudienceSocket, type AudienceSocket } from "@/lib/socket";
+
+export type ConnectionStatus = "connecting" | "connected" | "reconnecting";
+export type ClaimError = SeatErrorCode | "NOT_CONNECTED" | "TIMEOUT";
+export type ClaimOutcome =
+  | { ok: true; seat: SeatPosition }
+  | { ok: false; error: ClaimError };
+
+// Refus définitifs du serveur : inutile de réessayer.
+const FATAL_ERRORS = new Set([
+  "INVALID_AUTH",
+  "EVENT_NOT_FOUND",
+  "EVENT_ENDED",
+]);
+
+export function useAudienceSession(slug: string) {
+  const [status, setStatus] = useState<ConnectionStatus>("connecting");
+  const [fatalError, setFatalError] = useState<string | null>(null);
+  const [event, setEvent] = useState<PublicEvent | null>(null);
+  const [mySeat, setMySeat] = useState<SeatPosition | null>(null);
+  const [takenSeats, setTakenSeats] = useState<SeatPosition[]>([]);
+  const socketRef = useRef<AudienceSocket | null>(null);
+
+  useEffect(() => {
+    const socket = createAudienceSocket(slug, getClientId(slug));
+    socketRef.current = socket;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+
+    socket.on("connect", () => setStatus("connected"));
+
+    socket.on("disconnect", (reason) => {
+      setStatus("reconnecting");
+      // Coupure décidée par le serveur : Socket.IO ne réessaie pas seul.
+      if (reason === "io server disconnect") socket.connect();
+    });
+
+    socket.on("connect_error", (error) => {
+      if (FATAL_ERRORS.has(error.message)) {
+        setFatalError(error.message);
+        return;
+      }
+      setStatus("reconnecting");
+      // Refus temporaire du serveur : Socket.IO ne réessaie pas seul dans ce cas.
+      if (!socket.active) retryTimer = setTimeout(() => socket.connect(), 2000);
+    });
+
+    // Reçu à la première connexion ET à chaque reconnexion : l'état est toujours resynchronisé.
+    socket.on("session:state", (state) => {
+      setEvent(state.event);
+      setMySeat(state.mySeat);
+      setTakenSeats(state.takenSeats);
+    });
+
+    socket.on("seats:update", (taken) => setTakenSeats(taken));
+
+    return () => {
+      clearTimeout(retryTimer);
+      socket.removeAllListeners();
+      socket.disconnect();
+      socketRef.current = null;
+    };
+  }, [slug]);
+
+  const claimSeat = useCallback(
+    (position: SeatPosition) =>
+      new Promise<ClaimOutcome>((resolve) => {
+        const socket = socketRef.current;
+        if (!socket?.connected) {
+          resolve({ ok: false, error: "NOT_CONNECTED" });
+          return;
+        }
+        socket.timeout(5000).emit("seat:claim", position, (error, result) => {
+          if (error) {
+            resolve({ ok: false, error: "TIMEOUT" });
+            return;
+          }
+          if (result.ok) setMySeat(result.seat);
+          resolve(result);
+        });
+      }),
+    [],
+  );
+
+  const releaseSeat = useCallback(
+    () =>
+      new Promise<boolean>((resolve) => {
+        const socket = socketRef.current;
+        if (!socket?.connected) {
+          resolve(false);
+          return;
+        }
+        socket.timeout(5000).emit("seat:release", (error, result) => {
+          if (error || !result.ok) {
+            resolve(false);
+            return;
+          }
+          setMySeat(null);
+          resolve(true);
+        });
+      }),
+    [],
+  );
+
+  return {
+    status,
+    fatalError,
+    event,
+    mySeat,
+    takenSeats,
+    claimSeat,
+    releaseSeat,
+  };
+}

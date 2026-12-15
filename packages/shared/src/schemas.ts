@@ -18,3 +18,21 @@ export const createEventSchema = z.object({
 });
 
 export type CreateEventInput = z.infer<typeof createEventSchema>;
+
+/** Paramètres envoyés par un spectateur à la connexion Socket.IO. */
+export const audienceAuthSchema = z.object({
+  slug: z.string().min(1).max(32),
+  clientId: z.string().uuid(),
+});
+
+/** Position d'une place (indices à partir de 0). */
+const seatIndex = z
+  .number()
+  .int()
+  .min(0)
+  .max(GRID_LIMITS.max - 1);
+
+export const seatPositionSchema = z.object({
+  row: seatIndex,
+  col: seatIndex,
+});

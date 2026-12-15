@@ -2,6 +2,7 @@ import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import { createEventSchema, type CreateEventResponse } from "@mosaik/shared";
 import { env } from "../env";
+import { verifyAdminToken } from "../security/tokens";
 import {
   createEvent,
   findActiveEventBySlug,
@@ -52,4 +53,22 @@ eventsRouter.get("/:slug", async (req, res) => {
     return;
   }
   res.json(toPublicEvent(event));
+});
+
+// Vérifie le jeton de régie (en-tête « Authorization: Bearer <jeton> »).
+eventsRouter.get("/:slug/access", async (req, res) => {
+  const event = await findActiveEventBySlug(req.params.slug);
+  if (!event) {
+    res.status(404).json({ error: "EVENT_NOT_FOUND" });
+    return;
+  }
+
+  const header = req.get("authorization") ?? "";
+  const token = header.startsWith("Bearer ") ? header.slice(7) : "";
+
+  if (!token || !verifyAdminToken(token, event.adminTokenHash)) {
+    res.status(401).json({ error: "UNAUTHORIZED" });
+    return;
+  }
+  res.json({ ok: true });
 });

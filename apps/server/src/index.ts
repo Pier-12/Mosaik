@@ -5,10 +5,11 @@ import { GRID_LIMITS } from "@mosaik/shared";
 import { prisma } from "./db";
 import { env } from "./env";
 import { eventsRouter } from "./http/events.routes";
+import { attachRealtime } from "./realtime";
 
 const app = express();
 
-app.use(cors({ origin: env.CORS_ORIGIN }));
+app.use(cors({ origin: env.CORS_ORIGINS }));
 app.use(express.json({ limit: "10kb" }));
 
 app.get("/health", async (_req, res) => {
@@ -35,8 +36,8 @@ const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
 };
 app.use(errorHandler);
 
-// Serveur HTTP explicite : Socket.IO s'y accrochera à l'étape 3.
 const httpServer = createServer(app);
+const io = attachRealtime(httpServer);
 
 httpServer.listen(env.PORT, () => {
   console.log(`Serveur Mosaik sur http://localhost:${env.PORT}`);
@@ -44,7 +45,7 @@ httpServer.listen(env.PORT, () => {
 
 async function shutdown(signal: string) {
   console.log(`${signal} reçu, arrêt en cours…`);
-  httpServer.close();
+  await io.close(); // coupe les connexions et ferme aussi le serveur HTTP
   await prisma.$disconnect();
   process.exit(0);
 }

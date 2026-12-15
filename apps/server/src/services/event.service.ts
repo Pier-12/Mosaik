@@ -6,6 +6,7 @@ import {
 } from "@mosaik/shared";
 import { prisma } from "../db";
 import { env } from "../env";
+import { isUniqueViolation } from "../lib/prisma-errors";
 import {
   generateAdminToken,
   generateSlug,
@@ -13,15 +14,6 @@ import {
 } from "../security/tokens";
 
 const MAX_SLUG_ATTEMPTS = 5;
-
-function isUniqueViolation(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    error.code === "P2002"
-  );
-}
 
 export async function createEvent(input: CreateEventInput) {
   const adminToken = generateAdminToken();
@@ -58,6 +50,19 @@ export async function findActiveEventBySlug(rawSlug: string) {
 
   const event = await prisma.event.findUnique({ where: { slug } });
   if (!event || event.expiresAt.getTime() <= Date.now()) return null;
+  return event;
+}
+
+/** Renvoie l'événement s'il est en cours (ni terminé ni expiré), sinon null. */
+export async function findOpenEventById(id: string) {
+  const event = await prisma.event.findUnique({ where: { id } });
+  if (
+    !event ||
+    event.status !== "LIVE" ||
+    event.expiresAt.getTime() <= Date.now()
+  ) {
+    return null;
+  }
   return event;
 }
 
